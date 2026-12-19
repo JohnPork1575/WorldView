@@ -1,2 +1,2 @@
-# World-View
-Website for learning about the planet
+# World 1
+Just some side experimentation 
