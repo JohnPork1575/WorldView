@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import { feature } from 'topojson-client'
@@ -9,8 +9,12 @@ const COUNTRIES = feature(worldData, worldData.objects.countries).features.filte
 )
 
 const TILE_URL =
-  import.meta.env.VITE_TILE_URL ??
-  'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+  import.meta.env.VITE_TILE_URL ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+
+const DETAILS_URL =
+  'https://restcountries.com/v3.1/all?fields=name,ccn3,capital,region,subregion,population,area,languages,currencies,timezones,borders,flags'
+
+const REGIONS = ['All', 'Africa', 'Americas', 'Asia', 'Europe', 'Oceania', 'Antarctic']
 
 const BORDER = '#334155'
 const FILL = '#1e293b'
@@ -59,8 +63,47 @@ function Details({ info }) {
 export default function App() {
   const [selected, setSelected] = useState(null)
   const [query, setQuery] = useState('')
-  const [info, setInfo] = useState(null)
-  const [status, setStatus] = useState('idle')
+  const [region, setRegion] = useState('All')
+  const [details, setDetails] = useState(null) // Map: numeric country code -> country data
+  const [detailsError, setDetailsError] = useState(false)
+  const hydrated = useRef(false)
+
+  // Fetch every country's details once
+  useEffect(() => {
+    let active = true
+    fetch(DETAILS_URL)
+      .then((r) => {
+        if (!r.ok) throw new Error('Request failed')
+        return r.json()
+      })
+      .then((list) => {
+        if (active) setDetails(new Map(list.map((c) => [Number(c.ccn3), c])))
+      })
+      .catch(() => active && setDetailsError(true))
+    return () => {
+      active = false
+    }
+  }, [])
+
+  // Once details load, open the country named in the URL hash (e.g. #840)
+  useEffect(() => {
+    if (!details) return
+    const hash = window.location.hash.slice(1)
+    const match = hash && COUNTRIES.find((c) => String(c.id) === hash)
+    if (match) setSelected(match)
+    hydrated.current = true
+  }, [details])
+
+  // Keep the URL hash in sync with the selected country
+  useEffect(() => {
+    if (!hydrated.current) return
+    const url = selected
+      ? `#${selected.id}`
+      : window.location.pathname + window.location.search
+    window.history.replaceState(null, '', url)
+  }, [selected])
+
+  const regionOf = (id) => details?.get(Number(id))?.region
 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -68,31 +111,19 @@ export default function App() {
     return COUNTRIES.filter((c) => c.properties.name.toLowerCase().includes(q)).slice(0, 6)
   }, [query])
 
-  useEffect(() => {
-    if (!selected) return
-    let active = true
-    setStatus('loading')
-    setInfo(null)
-    fetch(`https://restcountries.com/v3.1/alpha/${selected.id}`)
-      .then((r) => {
-        if (!r.ok) throw new Error('Request failed')
-        return r.json()
-      })
-      .then((data) => {
-        if (active) {
-          setInfo(data[0])
-          setStatus('ready')
-        }
-      })
-      .catch(() => active && setStatus('error'))
-    return () => {
-      active = false
-    }
-  }, [selected])
+  const info = selected && details ? details.get(Number(selected.id)) : null
 
   const pick = (country) => {
     setSelected(country)
     setQuery('')
+  }
+
+  let panelBody = null
+  if (selected) {
+    if (detailsError) panelBody = <p className="mt-4 text-rose-400">Couldn't load country data.</p>
+    else if (!details) panelBody = <p className="mt-4 text-slate-400">Loading details…</p>
+    else if (info) panelBody = <Details info={info} />
+    else panelBody = <p className="mt-4 text-slate-400">No details available for this country.</p>
   }
 
   return (
@@ -106,17 +137,22 @@ export default function App() {
       >
         <TileLayer
           url={TILE_URL}
-          attribution='&copy; OpenStreetMap contributors &copy; CARTO'
+          className="dark-tiles"
+          attribution='&copy; OpenStreetMap contributors'
         />
         <GeoJSON
-          key={selected?.id ?? 'none'}
+          key={`${selected?.id ?? 'none'}-${region}-${details ? 'ready' : 'wait'}`}
           data={COUNTRIES}
-          style={(f) => ({
-            color: BORDER,
-            weight: 0.6,
-            fillColor: f.id === selected?.id ? SELECTED : FILL,
-            fillOpacity: f.id === selected?.id ? 0.7 : 0.9,
-          })}
+          style={(f) => {
+            const isSelected = f.id === selected?.id
+            const dimmed = region !== 'All' && details && regionOf(f.id) !== region
+            return {
+              color: BORDER,
+              weight: 0.6,
+              fillColor: isSelected ? SELECTED : FILL,
+              fillOpacity: isSelected ? 0.7 : dimmed ? 0.25 : 0.9,
+            }
+          }}
           onEachFeature={(f, layer) => {
             layer.bindTooltip(f.properties.name, { sticky: true })
             layer.on({
@@ -156,6 +192,23 @@ export default function App() {
         )}
       </div>
 
+      <div className="absolute bottom-4 left-4 z-[1000] flex max-w-[60%] flex-wrap gap-2 md:max-w-none">
+        {REGIONS.map((r) => (
+          <button
+            key={r}
+            onClick={() => setRegion(r)}
+            aria-pressed={region === r}
+            className={`rounded-full px-3 py-1 text-xs ring-1 ${
+              region === r
+                ? 'bg-sky-500 text-slate-950 ring-sky-400'
+                : 'bg-slate-900/90 text-slate-300 ring-slate-700 hover:text-white'
+            }`}
+          >
+            {r}
+          </button>
+        ))}
+      </div>
+
       {selected && (
         <aside className="absolute inset-x-0 bottom-0 z-[1000] max-h-[55%] overflow-y-auto rounded-t-2xl bg-slate-900/95 p-5 shadow-2xl backdrop-blur md:inset-x-auto md:bottom-4 md:right-4 md:top-20 md:w-80 md:rounded-2xl">
           <button
@@ -166,11 +219,7 @@ export default function App() {
             ✕
           </button>
           <h2 className="text-xl font-semibold">{selected.properties.name}</h2>
-          {status === 'loading' && <p className="mt-4 text-slate-400">Loading details…</p>}
-          {status === 'error' && (
-            <p className="mt-4 text-rose-400">Details unavailable for this country.</p>
-          )}
-          {status === 'ready' && info && <Details info={info} />}
+          {panelBody}
         </aside>
       )}
     </div>
