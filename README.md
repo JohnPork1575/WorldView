@@ -1,4 +1,4 @@
-# World View 🌍
+# World View
 
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)
@@ -6,14 +6,13 @@
 ![Leaflet](https://img.shields.io/badge/Leaflet-1.9-199900?logo=leaflet&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
 
-An interactive, dark-mode world atlas. Click any country to see its key facts, or search for one and fly straight to it. No API keys required.
+just some simple atlas thingy working on... Not the Best haha
 
 ## Features
 
-- Click any country to open an info panel: flag, capital, region, population, area, languages, currencies, timezones, and neighboring countries
-- Hover highlighting on borders and countries
-- Search with live suggestions; press Enter to jump to the top match
-- Responsive layout: side panel on desktop, bottom sheet on mobile
+- Click any country to open an info panel: flag, capital, region, population, area, languages, currencies, timezones, and neighboring countries >> Working On It
+- Hover highlighting on borders and countries >> Done!
+- Search with live suggestions; press Enter to jump to the top match >> Done!
 
 ## Tech Stack
 
@@ -65,16 +64,16 @@ WorldView/
 ## Roadmap
 
 - Region filter chips (Africa, Americas, Asia, Europe, Oceania)
-- Shareable links via the URL hash
-- Light/dark theme toggle
-- 3D globe view
-- Unit tests for data helpers
+- Shareable links via the URL hash >> In Progress
+- Light/dark theme toggle >> In Progress
+- 3D globe view >> In Progress/???
+- Unit tests for data helpers >> In progress
 
 ## Contributing
 
 Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Data & Credits
+##Credits
 
 - Country geometry: [world-atlas](https://github.com/topojson/world-atlas) (ISC)
 - Country details: [REST Countries](https://restcountries.com)
